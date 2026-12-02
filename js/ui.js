@@ -82,11 +82,13 @@ export function clearable(el) {
   const sync = () => w.classList.toggle('on', !!el.value);
   el.addEventListener('input', sync); sync();
   const clear = () => { el.value = ''; el.dispatchEvent(new Event('input')); el.focus(); };
-  // clear on touch-down: iOS blurs the field before the click, the × hides with it and the tap is lost.
+  // Focused field: clear on touch-down, since iOS blurs the field before the click and the tap is lost;
   // touchstart's preventDefault keeps focus (and the keyboard) in the field and swallows that click.
-  b.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-  b.onpointerdown = e => { e.preventDefault(); clear(); };
-  b.onclick = e => { if (!e.detail) clear(); }; // keyboard Enter/Space
+  // Unfocused field: leave the touch alone (a scroll starting on the × must not wipe it) and clear on the click.
+  const focused = () => document.activeElement === el;
+  b.addEventListener('touchstart', e => { if (focused()) e.preventDefault(); }, { passive: false });
+  b.onpointerdown = e => { if (focused()) { e.preventDefault(); clear(); } };
+  b.onclick = e => { if (!e.detail || !focused()) clear(); }; // keyboard Enter/Space, or a tap on an unfocused field
 }
 // One card layout everywhere (preview, review answer, dictionary): same scale, same axis.
 export const cardHtml = (c, top = '') => `<article class="block card${top.includes('stamp') ? ' stamped' : ''}">${top}

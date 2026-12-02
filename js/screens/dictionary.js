@@ -12,7 +12,7 @@ import { processPending } from './add.js';
 let exit = home; // where back goes: whoever opened the dictionary from outside
 const SORTS = { new: 'Новые', old: 'Старые', az: 'А–Я' };
 export function list(from) {
-  if (from) exit = from;
+  if (from) { exit = from; state.search = ''; } // entering from outside starts a fresh search; back from a card keeps it
   let sort; try { sort = localStorage.getItem('dictSort'); } catch {}
   if (!SORTS[sort]) sort = 'new';
   const sortKey = c => (c.gr || c.text).replace(/^(ο|η|το|οι|τα)\s+/, '');
@@ -75,7 +75,7 @@ function waiting(c, msg = '') {
 // Read-only card from the dictionary: where the word is on each line and when it comes up next; editing is one tap away.
 // msg + force: opened from adding a word we already have; force makes the new card anyway
 export function view(c, msg = '', force) {
-  if (msg) exit = home; // opened from home's add: the dictionary behind it leads back home
+  if (msg) { exit = home; state.search = ''; } // opened from home's add: the dictionary behind it leads back home, unfiltered
   const start = entryDay(state.cards, c, today()); // a waiting new card shows nothing before it enters review
   const when = d => { const n = Math.max(c[d].due, start) - today(); return n <= 0 ? 'сегодня' : n === 1 ? 'завтра' : 'через ' + plural(n, 'день', 'дня', 'дней'); };
   app.innerHTML = `<div class="top">${back()}<h2>Карточка</h2><button class="link" id="ed">Изменить</button></div>` +

@@ -232,7 +232,6 @@ button.say.big{width:104px;height:104px;margin:0;background:var(--inset)} button
 .add:has(textarea:not(:placeholder-shown))>button{background:var(--primary);color:var(--on-primary)}
 .clr.on>button{opacity:1;visibility:visible;transform:none;transition-delay:0s}
 .clr.on>button:active{transform:scale(.88)}
-.clr:not(.peek):not(:focus-within)>button{opacity:0;visibility:hidden} /* × only in the field being typed in; the eye always shows */
 input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
 .form .clr{margin-top:6px} .form .clr>input{margin-top:0}
 .answer .clr>input{padding-left:48px}
