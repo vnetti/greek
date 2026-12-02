@@ -1,5 +1,5 @@
 // Card text comes from Gemini or OpenAI (picked on the account screen), the recordings from Google Cloud Text-to-Speech.
-import { sec } from './util.js';
+import { sec, foreignIn } from './util.js';
 import { formsText } from './audio.js';
 
 // A translation card needs no reasoning: lite with minimal thinking is fastest. Some versions reject 'minimal' (400),
@@ -76,12 +76,21 @@ async function ask(text) {
   for (const [i, [model, opt]] of tries.entries()) {
     try {
       const t0 = performance.now();
-      const { txt: raw, why } = await call(model, opt, text, k);
-      ask.took = `${name} ${sec(t0)} (${model.replace('gemini-', '').replace('-latest', '')}${i ? ', попытка ' + (i + 1) : ''})`;
-      // without a ```json fence; anything unreadable is a model error, not «no network»
-      const txt = raw.replace(/^\s*```(?:json)?|```\s*$/g, '').trim();
-      try { return JSON.parse(txt); }
-      catch { throw Object.assign(new Error(`${name} ответил не JSON (${why || txt.slice(0, 60) || 'пусто'})`), { status: 502 }); }
+      const once = async input => {
+        const { txt: raw, why } = await call(model, opt, input, k);
+        // without a ```json fence; anything unreadable is a model error, not «no network»
+        const txt = raw.replace(/^\s*```(?:json)?|```\s*$/g, '').trim();
+        let c; try { c = JSON.parse(txt); } catch {}
+        if (c && typeof c === 'object') return c; // JSON null or a bare string is no card either
+        throw Object.assign(new Error(`${name} ответил не JSON (${why || txt.slice(0, 60) || 'пусто'})`), { status: 502 });
+      };
+      let c = await once(text);
+      // Non-Greek letters in Greek (Latin o for ο, Cyrillic к) → ask once more, naming them. Still there → a real loanword (το email), keep it.
+      // The retry failing (timeout, overload) keeps the first card rather than losing a usable answer.
+      const bad = foreignIn(c);
+      if (bad) c = await once(`${text}\n\nВ прошлом ответе в греческих полях были негреческие буквы: ${bad}. Пиши греческие слова только греческими буквами; чужие буквы оставь лишь там, где по-гречески так и пишут (бренды, το email).`).catch(() => c);
+      ask.took = `${name} ${sec(t0)} (${model.replace('gemini-', '').replace('-latest', '')}${i ? ', попытка ' + (i + 1) : ''}${bad ? ', негреческие буквы → повтор' : ''})`;
+      return c;
     } catch (e) {
       // overload/bad param/unreadable answer/too slow → next model; real offline (fetch itself failed) goes to the queue
       const retryable = e.status ? [400, 404, 429, 500, 502, 503].includes(e.status) : e.name === 'TimeoutError';
