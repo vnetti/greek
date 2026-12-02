@@ -92,7 +92,7 @@ export function view(c, msg = '', force) {
 }
 
 export function edit(c) {
-  const F = [['gr', 'Греческий'], ['trFix', 'Транскрипция'], ['forms', 'Грамматика'], ['ru', 'Перевод'], ['ex', 'Пример'],
+  const F = [['gr', 'Греческий'], ['trFix', 'Транскрипция (кириллица)'], ['forms', 'Грамматика'], ['ru', 'Перевод'], ['ex', 'Пример'],
     ['exRu', 'Перевод примера'], ['emoji', 'Эмодзи']];
   app.innerHTML = `<div class="top">${back()}<h2>Редактирование</h2>${SAY}</div>
     <form id="ef" class="block form">${F.map(([k, l]) => `<label>${l}<input name="${k}" value="${esc(k === 'trFix' ? trCyr(c) : c[k])}" autocomplete="off"></label>`).join('')}
@@ -106,10 +106,11 @@ export function edit(c) {
     const d = Object.fromEntries(new FormData(e.target)), newGr = d.gr.trim() !== c.gr, newEx = d.ex !== c.ex;
     if (!d.gr.trim()) return alert('Греческое слово не может быть пустым');
     if (d.forms !== c.forms) delete c.formsAudio; // re-recorded on next play
-    const auto = !c.trFix && d.trFix === cyr(c.gr); // the field left as computed for the old word
+    d.trFix = d.trFix.trim();
+    const auto = d.trFix === trCyr(c) && (!c.trFix || newGr); // the field left as it was: computed, or an old fix for a word now changed
     Object.assign(c, d, { gr: d.gr.trim() });
     // keep a hand fix only when it differs from what the code computes; delete the old AI-written tr
-    if (auto || !c.trFix.trim() || c.trFix === cyr(c.gr)) delete c.trFix;
+    if (auto || !c.trFix || c.trFix === cyr(c.gr)) delete c.trFix;
     delete c.tr;
     if (newGr || newEx) { // old audio says the old text
       $('#sv').disabled = true; $('#sv').textContent = 'Озвучиваем…';

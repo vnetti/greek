@@ -11,7 +11,7 @@ const V = 'aeiou', FRONT = 'ei', VOICED = 'aeiouvɣʝðzmnɲlʎrbdgʣj';
 const PAL = { k: 'c', x: 'ç', ɣ: 'ʝ', g: 'ɟ', l: 'ʎ', n: 'ɲ' }; // before e/i (k x ɣ g) or a glide (all five) → palatal, glide absorbed
 // two-consonant onsets a Greek word can start with; longer ones are chains of these (στρ = στ + τρ). Glide j rides along.
 const ONSET = new Set(('pr pl tr kr kl cr cl br bl dr gr gl fr fl vr vl θr θl ðr xr xl çr ɣr ɣl ʝr pt kt ft xt ks ps ' +
-  'sp st sk sc sf sx sç sθ zm zv zɣ zʝ mn ɣn kn cn pn θn xn vð').split(' '));
+  'sp st sk sc sf sx sç sθ zm zv zɣ zʝ mn ɣn kn cn pn θn xn vð vɣ vʝ fθ xθ').split(' '));
 // word stems (no accents, σ for ς) where unstressed ι/ει/οι before a vowel keeps its own syllable: learned words, months
 const HIATUS = ['ιανουαρ', 'φεβρουαρ', 'μαρτι', 'απριλι', 'ιουνι', 'ιουλι', 'οικογενει', 'ενεργει', 'ασφαλει', 'λυκει',
   'πανεπιστημι', 'γυμνασι', 'εστιατορι', 'κριτηρι', 'ποιοτητ', 'διευθ', 'διαλειμ', 'διαφορ', 'διακοπ', 'δεξι', 'κυριακ',
@@ -22,8 +22,8 @@ const onset = s => (s = s.replace(/j$/, '')).length < 2 || ONSET.has(s.slice(0, 
 function phonemes(word) {
   const L = [];
   for (const ch of word.toLowerCase().normalize('NFD')) {
-    if (ch === '́') L.at(-1).acc = true;
-    else if (ch === '̈') L.at(-1).dia = true;
+    if (ch === '́' && L.length) L.at(-1).acc = true;
+    else if (ch === '̈' && L.length) L.at(-1).dia = true;
     else if (LETTER[ch]) L.push({ c: ch });
   }
   const out = [], push = (p, s = false) => [...p].forEach((q, i) => out.push({ p: q, s: s && !i }));
@@ -73,7 +73,9 @@ function syllables(ph) {
 }
 
 // Each run of Greek letters (with their marks) is a word; spaces, punctuation and anything else pass through.
-const words = (gr, f) => (gr || '').normalize('NFC').replace(/[\p{Script=Greek}\p{M}]+/gu, w => f(syllables(phonemes(w))));
+// A word starts with a letter: a stray mark (Russian stress «мо́ре») isn't one.
+const WORD = /\p{Script=Greek}[\p{Script=Greek}\p{M}]*/gu;
+const words = (gr, f) => (gr || '').normalize('NFC').replace(WORD, w => f(syllables(phonemes(w))));
 
 const HARD = { a: 'а', e: 'э', i: 'и', o: 'о', u: 'у' }, SOFT = { a: 'я', e: 'е', i: 'и', o: 'ё', u: 'ю' };
 const CYR = { p: 'п', t: 'т', k: 'к', c: 'к', b: 'б', d: 'д', g: 'г', ɟ: 'г', f: 'ф', v: 'в', θ: 'тх', ð: 'д', s: 'с', z: 'з', x: 'х', ç: 'х',
@@ -101,7 +103,7 @@ export const ipa = gr => words(gr, syl => {
 // μπ → b at the word's edges, mp inside; γγ γξ γχ → ng nx nch.
 const EL = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x',
   ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'y', φ: 'f', χ: 'ch', ψ: 'ps', ω: 'o' };
-export const elot = gr => (gr || '').normalize('NFC').replace(/[\p{Script=Greek}\p{M}]+/gu, w => {
+export const elot = gr => (gr || '').normalize('NFC').replace(WORD, w => {
   // letters as { c: lower-case base, m: marks, up: capital }
   const L = [...w.normalize('NFD')].reduce((a, ch) => (/\p{M}/u.test(ch) && a.length ? a.at(-1).m += ch : a.push({ c: ch.toLowerCase(), m: '', up: ch !== ch.toLowerCase() }), a), []);
   const vu = L.map((l, i) => l.c === 'υ' && 'αεη'.includes(L[i - 1]?.c) && !l.m.includes('\u0308') && !L[i - 1].m); // αυ ευ ηυ
@@ -114,6 +116,6 @@ export const elot = gr => (gr || '').normalize('NFC').replace(/[\p{Script=Greek}
     else if (c === 'γ' && 'γξχ'.includes(n)) r = 'n';
     else if (c === 'μ' && n === 'π' && (!i || i === L.length - 2)) r = 'b';
     else if (c === 'π' && p === 'μ' && (i === 1 || i === L.length - 1)) return '';
-    return (up ? r[0].toUpperCase() + r.slice(1) : r) + m;
+    return (up ? (L[i + 1]?.up || L[i - 1]?.up ? r.toUpperCase() : r[0].toUpperCase() + r.slice(1)) : r) + m; // ΘΕΑ THEA, Θέα Théa
   }).join('').normalize('NFC');
 });

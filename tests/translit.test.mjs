@@ -50,6 +50,7 @@ const W = [
   ['η Κυριακή', 'и ки-ри-а-КИ', 'i ci.ri.aˈci'],
   ['η αλήθεια', 'и а-ЛИ-тхья', 'i aˈli.θça'],
   ['διαβάζω', 'дья-ВА-зо', 'ðʝaˈva.zo'],
+  ['το αβγό', 'то а-ВГХО', 'to aˈvɣo'],
 ];
 
 test('Cyrillic and IPA', () => {
@@ -59,9 +60,9 @@ test('Cyrillic and IPA', () => {
 test('ELOT 743', () => {
   for (const [g, l] of [['η Αθήνα', 'i Athína'], ['ευχαριστώ', 'efcharistó'], ['η Εύβοια', 'i Évvoia'], ['αύριο', 'ávrio'],
     ['ο φούρνος', 'o foúrnos'], ['το μπάνιο', 'to bánio'], ['η λάμπα', 'i lámpa'], ['ο άγγελος', 'o ángelos'],
-    ['η ψυχή', 'i psychí'], ['κοροϊδεύω', 'koroïdévo'], ['ΜΠΑΜΠΑΣ', 'BAMPAS']]) assert.equal(elot(g), l, g);
+    ['η ψυχή', 'i psychí'], ['κοροϊδεύω', 'koroïdévo'], ['ΜΠΑΜΠΑΣ', 'BAMPAS'], ['ΘΕΑ', 'THEA'], ['Θέα', 'Théa']]) assert.equal(elot(g), l, g);
 });
 
 test('empty and non-Greek input pass through', () => {
-  assert.equal(cyr(undefined), ''); assert.equal(ipa('ok'), 'ok'); assert.equal(elot(''), '');
+  assert.equal(cyr(undefined), ''); assert.equal(cyr('мо́ре и́'), 'мо́ре и́'); assert.equal(ipa('x\u0301 α'), 'x\u0301 a'); assert.equal(elot('о́'), 'о́'); assert.equal(ipa('ok'), 'ok'); assert.equal(elot(''), '');
 });

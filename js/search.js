@@ -8,7 +8,7 @@ const KB = ["qwertyuiop[]asdfghjkl;'zxcvbnm,.", 'йцукенгшщзхъфыв�
 const relayout = q => KB.flatMap((a, i) => KB.filter((_, j) => j !== i).map(b => [...q].map(ch => a.includes(ch) ? b[a.indexOf(ch)] : ch).join('')));
 const plain = s => (s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/g, 'σ').trim()
   .replace(/^(ο\/η|η\/ο|οι|ο|η|το|τα|о\/и|и\/о|о|и|то|та)\s+/, '').replace(/[-‐'’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const LAT = { ξ: 'ks', ψ: 'ps', ц: 'ts', ч: 'ts', ш: 's', щ: 's', ю: 'iu', я: 'ia' };
+const LAT = { ξ: 'ks', ψ: 'ps', ц: 'ts', ч: 'ts', ш: 's', щ: 's', ю: 'iu', я: 'ia', ё: 'io' };
 [['αβγδεζηθικλμνοπρστυφχω', 'avgdezitiklmnoprstifho'], ['абвгдежзийклмнопрстуфхыэ', 'abvgdezziiklmnoprstufhie']]
   .forEach(([a, b]) => [...a].forEach((c, i) => LAT[c] = b[i]));
 const SOUND = [[/[kc]h/g, 'h'], [/th/g, 't'], [/dh/g, 'd'], [/ph/g, 'f'], [/x/g, 'ks'], [/[cq]/g, 'k'], [/w/g, 'o'], [/[yj]/g, 'i'],
