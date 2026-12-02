@@ -1,7 +1,7 @@
 // Boot: service worker, then the screen follows the signed-in user.
 import { state } from './state.js';
 import { auth, onAuthStateChanged, loadKeys, loadMeta, refreshStats, migrate, loadAll } from './store.js';
-import { $ } from './util.js';
+import { $, TEST } from './util.js';
 import { app } from './ui.js';
 import { home } from './screens/home.js';
 import { login } from './screens/login.js';
@@ -17,6 +17,7 @@ document.addEventListener('visibilitychange', () => {
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 const SPLASH = app.innerHTML; // reused while a fresh sign-in loads the dictionary
 syncThemeColor();
+if (TEST) document.body.insertAdjacentHTML('beforeend', '<div class="testmode" aria-hidden="true">тест</div>');
 onAuthStateChanged(auth, async user => {
   if (!user) return login();
   app.innerHTML = SPLASH;

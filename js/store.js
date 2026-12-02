@@ -1,13 +1,13 @@
 // Firebase: the only module that imports the SDK. Others get auth helpers re-exported from here.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, collection, doc, getDoc, getDocs, setDoc, deleteDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged as onAuth, signOut as out } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, collection, doc, getDoc as fsGetDoc, getDocs as fsGetDocs, setDoc as fsSetDoc, deleteDoc as fsDeleteDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getMessaging, getToken, isSupported } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js';
 import { state } from './state.js';
-import { today } from './util.js';
+import { today, TEST } from './util.js';
 import { nextStats, alive, withListen, CHECK } from './srs.js';
 
-export { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut, isSupported };
+export { GoogleAuthProvider, signInWithPopup, isSupported };
 
 // Public web config, not a secret: access is enforced by Firestore rules (users/{uid}/** is owner-only).
 const fb = initializeApp({
@@ -17,7 +17,23 @@ const fb = initializeApp({
   messagingSenderId: '665443389022', // required by push (Firebase Cloud Messaging)
   appId: '1:665443389022:web:1b6839b28521d9cefeeecf'
 });
-export const auth = getAuth(fb);
+export const auth = TEST ? { currentUser: { uid: 'test', displayName: 'Тестовый режим', email: 'test', photoURL: null } } : getAuth(fb);
+export const onAuthStateChanged = TEST ? (a, cb) => cb(a.currentUser) : onAuth;
+export const signOut = TEST ? () => { location.href = location.pathname; } : out; // leaving test mode = the real app (its login if signed out)
+
+// Test mode: Firestore swapped for a Map of doc path → data, seeded from mock.js; gone on reload. Refs are still real
+// (doc()/collection() need no network), so every function below runs unchanged on it.
+const mem = new Map();
+if (TEST) {
+  const m = await import('./mock.js');
+  m.cards.forEach(c => mem.set(`users/test/cards/${c.id}`, c));
+  mem.set('users/test/meta/stats', m.stats);
+}
+const snap = p => ({ data: () => mem.has(p) ? structuredClone(mem.get(p)) : undefined });
+const getDoc = TEST ? async r => snap(r.path) : fsGetDoc;
+const getDocs = TEST ? async c => ({ docs: [...mem.keys()].filter(p => p.startsWith(c.path + '/') && !p.slice(c.path.length + 1).includes('/')).map(snap) }) : fsGetDocs;
+const setDoc = TEST ? async (r, v, o) => { mem.set(r.path, structuredClone(o?.merge ? { ...mem.get(r.path), ...v } : v)); } : fsSetDoc;
+const deleteDoc = TEST ? async r => { mem.delete(r.path); } : fsDeleteDoc;
 const fs = initializeFirestore(fb, { localCache: persistentLocalCache(), ignoreUndefinedProperties: true });
 
 // --- storage: Firestore users/{uid}/cards, cached on device so review works offline.
@@ -70,7 +86,7 @@ function oldCards() {
   });
 }
 export async function migrate() {
-  if (localStorage.getItem('migrated')) return;
+  if (TEST || localStorage.getItem('migrated')) return;
   const old = await oldCards();
   old.forEach(save);
   localStorage.setItem('migrated', '1');
@@ -86,6 +102,7 @@ const KEYS = ['key', 'tts', 'okey', 'ai']; // Gemini, TTS, OpenAI key, which of 
 export const saveKeys = () => setDoc(keysRef(), Object.fromEntries(KEYS.map(n => [n, localStorage.getItem(n) || deleteField()])), { merge: true })
   .then(() => (localStorage.removeItem('ownKeys'), true), () => false); // resolves true once the server has them
 export async function loadKeys() {
+  if (TEST) return; // keys typed in test mode stay in this device's localStorage, as for a non-owner
   let d;
   try { d = await getDoc(keysRef()); } catch { return; } // offline or not on the allowlist: keep what's here
   const k = d.data();

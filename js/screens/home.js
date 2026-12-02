@@ -1,4 +1,4 @@
-import { $, esc, today, plural } from '../util.js';
+import { $, esc, today, plural, TEST } from '../util.js';
 import { state } from '../state.js';
 import { DIRS, queue, newWaiting, news } from '../srs.js';
 import { auth, streakNow, markSeen } from '../store.js';
@@ -39,7 +39,7 @@ export function home(msg = '') {
       <button class="mi" id="help">Как это работает<span class="v">${icon('chev')}</span></button>
     </nav>`;
   $('#rev').onclick = () => { state.q = queue(state.cards, today()); state.total = state.q.length; state.recent = []; state.trainAt = 0; next(); };
-  $('#add').onsubmit = e => { e.preventDefault(); const w = $('#w').value.trim(); if (!w) return; if (!key()) return account(`Сначала вставь ключ ${AI[ai()][0]} — без него не сделать карточку`, 'keys'); add(w); };
+  $('#add').onsubmit = e => { e.preventDefault(); const w = $('#w').value.trim(); if (!w) return; if (!key() && !TEST) return account(`Сначала вставь ключ ${AI[ai()][0]} — без него не сделать карточку`, 'keys'); add(w); };
   $('#w').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#add').requestSubmit(); } };
   const w = $('#w'), grow = () => { w.style.height = 'auto'; w.style.height = w.scrollHeight + 'px'; };
   w.oninput = () => { state.draft = w.value; grow(); };

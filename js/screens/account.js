@@ -1,4 +1,4 @@
-import { $, esc, plural } from '../util.js';
+import { $, esc, plural, TEST } from '../util.js';
 import { state } from '../state.js';
 import { auth, signOut, save, loadAll, saveKeys, savePush, savePrefs, prefs, pushToken, isSupported, streakNow } from '../store.js';
 import { key, ai, AI } from '../api.js';
@@ -15,7 +15,7 @@ export const syncThemeColor = () => { $('meta[name=theme-color]').content = getC
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', syncThemeColor);
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('theme', t); } catch {}
+  if (!TEST) try { localStorage.setItem('theme', t); } catch {} // test mode: this session only, the real app keeps its theme
   syncThemeColor();
 }
 
@@ -81,6 +81,7 @@ export function account(msg = '', at = '') { // at: the section the message belo
     const f = e.target.elements, p = f.ai.value, [name, n] = AI[p];
     // an empty card key would wipe the shared one for everyone
     if (!f[n].value.trim()) return account(`Ключ ${name} не может быть пустым`, 'keys');
+    if (TEST) return account('В тестовом режиме ключи не сохраняются: они общие с настоящим приложением на этом устройстве', 'keys');
     for (const x of ['key', 'okey', 'tts']) localStorage.setItem(x, f[x].value.trim());
     localStorage.setItem('ai', p); localStorage.setItem('ownKeys', '1');
     account('Ключи сохранены', 'keys');
@@ -96,8 +97,8 @@ export function account(msg = '', at = '') { // at: the section the message belo
   $('#file').onchange = e => e.target.files[0] && importAll(e.target.files[0]);
   $('#out').onclick = () => {
     if (!confirm('Выйти из аккаунта?')) return;
-    // keys came from this account: don't leave them for whoever signs in next
-    ['key', 'okey', 'ai', 'tts', 'ownKeys'].forEach(n => localStorage.removeItem(n));
+    // keys came from this account: don't leave them for whoever signs in next (test mode leaves the real ones be)
+    if (!TEST) ['key', 'okey', 'ai', 'tts', 'ownKeys'].forEach(n => localStorage.removeItem(n));
     state.cards = []; state.stats = {}; state.push = {}; state.prefs = {}; state.draft = state.search = ''; state.news = null;
     signOut(auth); // onAuthStateChanged then shows the login screen
   };

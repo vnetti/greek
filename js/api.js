@@ -1,5 +1,5 @@
 // Card text comes from Gemini or OpenAI (picked on the account screen), the recordings from Google Cloud Text-to-Speech.
-import { sec, foreignIn } from './util.js';
+import { sec, foreignIn, TEST } from './util.js';
 import { formsText } from './audio.js';
 
 // A translation card needs no reasoning: lite with minimal thinking is fastest. Some versions reject 'minimal' (400),
@@ -72,6 +72,7 @@ async function openai(model, opt, text, k) {
 // service didn't answer (timeout, or fetch failed anyway): .noAnswer says so, the word waits for a retry by hand or the next start.
 async function ask(text) {
   const p = ai(), [name] = AI[p], k = key(), call = p === 'openai' ? openai : gemini, tries = p === 'openai' ? OTRIES : TRIES;
+  if (TEST && !k) { ask.took = 'тестовый режим, без ИИ'; return { gr: text, ru: 'тест: ' + text, tr: 'ТЕСТ', ex: text + '.', exRu: 'Тестовый пример.', forms: '', emoji: '🧪' }; }
   if (!k) throw Object.assign(new Error(`нет ключа ${name} — вставь его в аккаунте`), { status: 401 });
   for (const [i, [model, opt]] of tries.entries()) {
     try {
@@ -125,11 +126,11 @@ async function cached(text) {
 const keep = async (text, c) => { const v = JSON.stringify({ at: Date.now(), c }); try { await (await caches.open('cards')).put(cacheKey(text), new Response(v)); } catch {} };
 
 // «Отмена» on a preview: a bad card shouldn't come back from the cache
-export const forget = text => globalThis.caches?.open('cards').then(c => c.delete(cacheKey(text))).catch(() => {});
+export const forget = text => TEST ? Promise.resolve() : globalThis.caches?.open('cards').then(c => c.delete(cacheKey(text))).catch(() => {});
 
 // Full card content from a word: AI text, then both recordings in parallel.
 export async function build(text, step = () => {}) {
-  const hit = await cached(text);
+  const hit = !TEST && await cached(text);
   if (hit) return { c: hit, note: 'Из кеша' };
   step('Переводим…');
   const c = await ask(text);
@@ -138,6 +139,6 @@ export async function build(text, step = () => {}) {
   const [a, ea, fa] = await Promise.allSettled([tts(c.gr), tts(c.ex), formsText(c) && tts(formsText(c))]);
   c.audio = a.value; c.exAudio = ea.value; c.formsAudio = fa.value || undefined; // undefined: iOS voice plays instead
   const timing = `${ask.took} · озвучка ${sec(t0)}`; // shown under the preview to see where time goes
-  if (c.gr) keep(text, c); // not awaited
+  if (c.gr && !TEST) keep(text, c); // not awaited
   return { c, note: a.reason ? `Озвучка голосом iOS (Cloud TTS: ${a.reason.message}) · ${timing}` : timing };
 }
