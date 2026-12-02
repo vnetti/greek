@@ -1,8 +1,9 @@
 // Greek spelling → pronunciation, by rule: Modern Greek reads regularly and the tonos marks the stress.
 // cyr('η καλημέρα') → 'и ка-ли-МЭ-ра' (syllables, stressed one in CAPITALS), ipa('η καλημέρα') → 'i ka.liˈme.ra'.
 // Pipeline per word: letters → phonemes (one char each, stress flag) → context rules → syllables → render.
-// ponytail: lexical exceptions (hiatus in learned words like βιολί, sandhi between words) aren't modelled; the card's
-// transcription can be fixed by hand in the dictionary.
+// ponytail: whether ι before a vowel glides (παιδιά пэ-ДЬЯ) or keeps its syllable (αύριο А-ври-о) is up to the word, not the
+// spelling: rule + HIATUS list below catch the common ones; for the rest the card's Cyrillic is fixed by hand in the dictionary.
+// Sandhi between words (τον πατέρα → тон батЭра) isn't modelled.
 
 const LETTER = { α: 'a', β: 'v', γ: 'ɣ', δ: 'ð', ε: 'e', ζ: 'z', η: 'i', θ: 'θ', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'ks',
   ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'i', φ: 'f', χ: 'x', ψ: 'ps', ω: 'o' };
@@ -11,6 +12,10 @@ const PAL = { k: 'c', x: 'ç', ɣ: 'ʝ', g: 'ɟ', l: 'ʎ', n: 'ɲ' }; // before 
 // two-consonant onsets a Greek word can start with; longer ones are chains of these (στρ = στ + τρ). Glide j rides along.
 const ONSET = new Set(('pr pl tr kr kl cr cl br bl dr gr gl fr fl vr vl θr θl ðr xr xl çr ɣr ɣl ʝr pt kt ft xt ks ps ' +
   'sp st sk sc sf sx sç sθ zm zv zɣ zʝ mn ɣn kn cn pn θn xn vð').split(' '));
+// word stems (no accents, σ for ς) where unstressed ι/ει/οι before a vowel keeps its own syllable: learned words, months
+const HIATUS = ['ιανουαρ', 'φεβρουαρ', 'μαρτι', 'απριλι', 'ιουνι', 'ιουλι', 'οικογενει', 'ενεργει', 'ασφαλει', 'λυκει',
+  'πανεπιστημι', 'γυμνασι', 'εστιατορι', 'κριτηρι', 'ποιοτητ', 'διευθ', 'διαλειμ', 'διαφορ', 'διακοπ', 'δεξι', 'κυριακ',
+  'βιολ', 'ραδιο', 'στουντιο'];
 const onset = s => (s = s.replace(/j$/, '')).length < 2 || ONSET.has(s.slice(0, 2)) && onset(s.slice(1));
 
 // one word (letters with tonos/dialytika) → [{ p, s }]: p one phoneme, s stressed
@@ -39,9 +44,11 @@ function phonemes(word) {
     if (o.p === 'F') o.p = n && VOICED.includes(n) ? 'v' : 'f';
     if (o.p === 's' && n && !V.includes(n) && VOICED.includes(n)) o.p = 'z';
   }
-  for (let i = 1; i < out.length - 1; i++) { // synizesis: unstressed i between a consonant and a vowel is a glide (παιδιά, ποιος)
+  const key = word.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/g, 'σ'), hiatus = HIATUS.some(h => key.startsWith(h));
+  for (let i = 1; i < out.length - 1 && !hiatus; i++) { // synizesis: unstressed i between a consonant and a vowel is a glide (παιδιά, ποιος)
     const o = out[i];
-    if (o.p === 'i' && !o.s && !V.includes(out[i - 1].p) && V.includes(out[i + 1].p)) {
+    // …but not after consonant + ρ/λ (αύριο, άγριος, Σεπτέμβριος): that cluster keeps the i a syllable
+    if (o.p === 'i' && !o.s && !V.includes(out[i - 1].p) && V.includes(out[i + 1].p) && !('rl'.includes(out[i - 1].p) && out[i - 2] && !V.includes(out[i - 2].p))) {
       if (PAL[out[i - 1].p]) { out[i - 1].p = PAL[out[i - 1].p]; out.splice(i--, 1); } else o.p = 'j';
     }
   }
