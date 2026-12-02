@@ -21,7 +21,6 @@ const PROMPT = `Ты делаешь карточки для русскогово
 gr — греческий вариант (существительные с артиклем ο/η/το, глаголы в 1 л. ед. ч. настоящего времени, фразы как есть);
 если вход не греческий, gr — греческий ПЕРЕВОД его смысла, а не греческое слово, похожее на него написанием или звучанием;
 ru — короткий русский перевод (1–3 варианта через запятую);
-tr — произношение gr русскими буквами, слоги через дефис, ударный слог ЗАГЛАВНЫМИ (пример: и ка-ли-МЭ-ра);
 ex — короткий простой пример на греческом с этим словом;
 exRu — перевод примера;
 forms — краткая грамматика: у существительного мн. число с артиклем («мн.: οι θάλασσες»), у глагола аорист и будущее
@@ -39,7 +38,7 @@ async function post(url, body, headers = {}) {
   if (!r.ok) throw Object.assign(new Error(j.error?.message || r.status), { status: r.status });
   return j;
 }
-const fields = ['gr', 'ru', 'tr', 'ex', 'exRu', 'forms', 'emoji'];
+const fields = ['gr', 'ru', 'ex', 'exRu', 'forms', 'emoji'];
 // one model call → { txt, why }: the raw JSON text and the stop reason (shown when the text isn't JSON)
 async function gemini(model, thinkingConfig, text, k) {
   const S = { type: 'STRING' };

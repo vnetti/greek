@@ -33,7 +33,7 @@ const VAPID = 'BPeo583swFMcfOAu3KAgjPdnX5xCs5ZiNtI6qKrCzf9oWztiFTHpE9z3_1zVi58MD
 const metaRef = n => doc(fs, 'users', auth.currentUser.uid, 'meta', n);
 export const savePush = () => setDoc(metaRef('push'), state.push);
 export const savePrefs = () => auth.currentUser && setDoc(metaRef('prefs'), state.prefs, { merge: true }).catch(() => {}); // not awaited: offline it waits for the network; merge: a device that booted offline (prefs {}) doesn't wipe the rest
-export const prefs = () => ({ ...CHECK, ...state.prefs }); // effective answer-check rules
+export const prefs = () => ({ ...CHECK, tr: 'cyr', ...state.prefs }); // effective answer-check rules + transcription (ui.js TR)
 export async function loadMeta() {
   [state.stats, state.push, state.prefs] = await Promise.all(['stats', 'push', 'prefs'].map(n => getDoc(metaRef(n)).then(d => d.data() ?? {}).catch(() => ({}))));
   if (state.push.token && globalThis.Notification?.permission === 'granted') pushToken().then(t => { // tokens rotate: keep ours current

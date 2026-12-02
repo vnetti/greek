@@ -2,6 +2,7 @@
 // phon(): one loose Latin sound key shared by Greek, Cyrillic transcription and Latin, so «таласса», «thalasa» and «θάλασσα» collide.
 // relayout(): the query as if typed with another of the three keyboard layouts active (same key positions).
 import { check } from './srs.js';
+import { cyr } from './translit/greek.js';
 
 const KB = ["qwertyuiop[]asdfghjkl;'zxcvbnm,.", 'йцукенгшщзхъфывапролджэячсмитьбю', ";ςερτυθιοπ[]ασδφγηξκλ΄'ζχψωβνμ,."];
 const relayout = q => KB.flatMap((a, i) => KB.filter((_, j) => j !== i).map(b => [...q].map(ch => a.includes(ch) ? b[a.indexOf(ch)] : ch).join('')));
@@ -16,7 +17,7 @@ const SOUND = [[/[kc]h/g, 'h'], [/th/g, 't'], [/dh/g, 'd'], [/ph/g, 'f'], [/x/g,
 const phon = (p, front) => SOUND.reduce((s, [re, to]) => s.replace(re, to), [...p.replace(/ου/g, 'u').replace(/([αεη])υ/g, '$1β')
   .replace(/γ(?=[εηιυ]|αι|ει|οι)/g, front ? 'y' : 'γ')].map(c => LAT[c] ?? c).join('').replace(/[^a-z0-9]/g, ''));
 export const searchKeys = c => {
-  const g = plain(c.gr || c.text), t = plain(c.tr);
+  const g = plain(c.gr || c.text), t = plain(c.trFix || cyr(c.gr || c.text));
   return { p: [g, plain(c.ru), t].join('|'), f: [...new Set([phon(g), phon(g, true), phon(t)])].join('|') };
 };
 // «already have it?»: the same typed text (c.text: what was typed for the card) or the same Greek word. Accents count when
