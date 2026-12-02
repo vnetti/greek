@@ -2,7 +2,7 @@ import { $, esc, plural } from '../util.js';
 import { state } from '../state.js';
 import { auth, signOut, save, loadAll, saveKeys, savePush, savePrefs, prefs, pushToken, isSupported, streakNow } from '../store.js';
 import { key, ai, AI } from '../api.js';
-import { app, icon, back, avatar, sign } from '../ui.js';
+import { app, icon, back, avatar, sign, TR } from '../ui.js';
 import { home } from './home.js';
 import { stats, knownCount } from './stats.js';
 import { list } from './dictionary.js';
@@ -43,6 +43,9 @@ export function account(msg = '', at = '') { // at: the section the message belo
       <div class="themes">${THEMES.map(([id, name, g, p, o]) => `<button class="sw" data-t="${id}" aria-pressed="${id === cur}">
         <span class="dot" aria-hidden="true" style="--g:${g};--p:${p};--o:${o}">${name[0]}</span>${name}</button>`).join('')}</div>
       <p class="small mut" style="margin:12px 0 0">Светлая или тёмная — как в настройках телефона. «Ночь» всегда тёмная.</p></section>
+    <section class="block form set" id="trs">${sign('speaker', 'Транскрипция')}
+      <label>На карточке<select name="tr">${TR.map(([id, name]) => `<option value="${id}"${id === chk.tr ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
+      <p class="small mut">Считается по правилам из греческого написания. Кириллицу отдельного слова можно поправить в словаре → «Изменить». IPA — международный фонетический алфавит, ELOT 743 — латиница как в греческих паспортах.</p></section>
     <section class="block form set" id="chk">${sign('spell', 'Проверка ответов')}
       <label>Ударение<select name="accent">${modes(chk.accent)}</select></label>
       <label>Артикль<select name="article">${modes(chk.article)}</select></label>
@@ -68,7 +71,7 @@ export function account(msg = '', at = '') { // at: the section the message belo
   $('#rem').elements.on.onchange = e => { $('#rem').elements.hour.disabled = !e.target.checked; };
   $('#rem').onsubmit = e => { e.preventDefault(); saveReminders(e.target.elements.on.checked, +e.target.elements.hour.value); };
   // a section, not a form.set: applies at once like the theme, no «Сохранить»
-  $('#chk').onchange = ({ target: t }) => {
+  $('#chk').onchange = $('#trs').onchange = ({ target: t }) => {
     state.prefs = { ...state.prefs, [t.name]: t.type === 'checkbox' ? t.checked : t.value }; savePrefs();
     $('#chk [name=omit]').parentElement.hidden = prefs().article === 'ignore';
   };

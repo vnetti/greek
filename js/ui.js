@@ -2,7 +2,8 @@
 import { $, esc, today, plural } from './util.js';
 import { state } from './state.js';
 import { INTERVALS, DIRS } from './srs.js';
-import { streakNow } from './store.js';
+import { streakNow, prefs } from './store.js';
+import { cyr, ipa, elot } from './translit/greek.js';
 import { say, sayPart, formsText } from './audio.js';
 
 export const app = $('#app');
@@ -90,11 +91,17 @@ export function clearable(el) {
   b.onpointerdown = e => { if (focused()) { e.preventDefault(); clear(); } };
   b.onclick = e => { if (!e.detail || !focused()) clear(); }; // keyboard Enter/Space, or a tap on an unfocused field
 }
+// Transcription is computed from gr (js/translit), never stored; c.trFix is a hand fix of the Cyrillic one (dictionary → Изменить).
+// The old AI-written c.tr is ignored. Which one shows: Аккаунт → «Транскрипция».
+export const TR = [['cyr', 'Кириллица'], ['both', 'Кириллица + IPA'], ['ipa', 'IPA'], ['elot', 'Латиница ELOT 743']];
+export const trCyr = c => c.trFix || cyr(c.gr);
+const trHtml = c => { const m = prefs().tr, i = `[${esc(ipa(c.gr))}]`;
+  return m === 'ipa' ? i : m === 'elot' ? esc(elot(c.gr)) : esc(trCyr(c)) + (m === 'both' ? `<small class="ipa">${i}</small>` : ''); };
 // One card layout everywhere (preview, review answer, dictionary): same scale, same axis.
 export const cardHtml = (c, top = '') => `<article class="block card${top.includes('stamp') ? ' stamped' : ''}">${top}
   <div class="emoji">${esc(c.emoji)}</div>
   <div class="word" lang="el">${esc(c.gr)}${SAY}</div>
-  <div class="tr">${esc(c.tr)}</div>
+  <div class="tr">${trHtml(c)}</div>
   ${c.forms ? `<div class="forms"><span lang="el">${esc(c.forms)}</span>${formsText(c) ? sayBtn('sayForms', 'sm', 'Произнести формы') : ''}</div>` : ''}
   <div class="ru">${esc(c.ru)}</div>
   ${c.ex ? `<div class="ex"><div class="t" lang="el">${esc(c.ex)}<small lang="ru">${esc(c.exRu)}</small></div>${sayBtn('sayEx', 'sm', 'Произнести пример')}</div>` : ''}</article>`;

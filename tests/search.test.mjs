@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { matcher, searchKeys, findCard } from '../js/search.js';
 
 const finds = (q, c) => matcher(q)(searchKeys(c));
-const sea = { gr: 'η θάλασσα', ru: 'море', tr: 'и ТХА-ла-са' }, morning = { gr: 'η καλημέρα', ru: 'доброе утро', tr: 'ка-ли-МЭ-ра' };
-const thanks = { gr: 'ευχαριστώ', ru: 'спасибо', tr: 'эф-ха-ри-СТО' }, oven = { gr: 'ο φούρνος', ru: 'пекарня, печь', tr: 'о ФУР-нос' };
+const sea = { gr: 'η θάλασσα', ru: 'море' }, morning = { gr: 'η καλημέρα', ru: 'доброе утро' };
+const thanks = { gr: 'ευχαριστώ', ru: 'спасибо' }, oven = { gr: 'ο φούρνος', ru: 'пекарня, печь' };
 const all = (qs, c, want = true) => { for (const q of qs) assert.equal(finds(q, c), want, q); };
 
 test('sound, transcription, accents, case, article, layout slips, typos', () => {
