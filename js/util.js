@@ -14,3 +14,5 @@ export const foreignIn = c => ['gr', 'ex', 'forms'].map(f => {
   const s = String(c?.[f] ?? ''), words = (f === 'forms' ? s.replace(/(?<!\p{L})\p{Script=Cyrillic}+\./gu, '') : s).match(/\S*[^\P{L}\p{Script=Greek}]\S*/gu);
   return words && `${f}: ${words.map(w => `${w} (${[...new Set(w.match(FOREIGN))].map(ch => `${script(ch)} «${ch}»`).join(', ')})`).join(', ')}`;
 }).filter(Boolean).join('; ');
+// Test mode (open the app with ?test): a fake signed-in user and mock cards in memory, no Firebase reads or writes (store.js)
+export const TEST = ['', '1'].includes(new URLSearchParams(globalThis.location?.search).get('test')); // ?test or ?test=1
