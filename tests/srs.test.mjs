@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { check, CHECK, pickNext, grade, schedule, draft, queue, newWaiting, newRoom, entryDay, nextStats, NEW_PER_DAY,
+import { check, CHECK, articleOf, pickNext, grade, schedule, draft, queue, newWaiting, newRoom, entryDay, nextStats, NEW_PER_DAY,
   stage, learnedDay, addedDay, addedAt, weekly, weekStart, dayOf,
   alive, news } from '../js/srs.js';
 
@@ -36,6 +36,24 @@ test('answer check prefs: accent and article modes', () => {
   assert.equal(check('η / ο φίλος', 'ο/η φίλος', w), 'ok');
   assert.equal(check('οικογένεια', 'η οικογένεια', P({ article: 'strict', omit: false })), 'bad'); // «οι…» is not split off
   assert.equal(check('η καλησπέρα', 'η καλημέρα', P({ accent: 'ignore' })), 'bad'); // a different word is wrong whatever the prefs
+});
+
+test('answer check: the card articles field adds to the article in gr', () => {
+  const w = { ...CHECK, article: 'warn', omit: false };
+  for (const a of ['ο', 'η', 'ο/η', 'η/ο']) assert.equal(check(a + ' χορτοφάγος', 'ο χορτοφάγος', w, ['ο', 'η']), 'ok');
+  assert.equal(check('το χορτοφάγος', 'ο/η χορτοφάγος', w, ['ο', 'η']), 'article');
+  assert.equal(check('χορτοφάγος', 'ο/η χορτοφάγος', w, ['ο', 'η']), 'article'); // omit off: missing article
+  assert.equal(check('το καλά', 'καλά', w, []), 'ok'); // no articles: never checked
+  assert.equal(check('η θάλασσα', 'η θάλασσα', w, ['Η']), 'ok'); // case and accents of the field don't matter
+  assert.equal(check('ο δρόμος', 'ο δρόμος', { ...w, article: 'strict' }, ['η']), 'ok'); // the field disagrees with gr: gr's article still right
+});
+
+test('articleOf: the leading article as written, split off for the edit form', () => {
+  assert.deepEqual(articleOf('ο/η χορτοφάγος'), { art: 'ο/η', word: 'χορτοφάγος' });
+  assert.deepEqual(articleOf('οι γονείς'), { art: 'οι', word: 'γονείς' });
+  assert.deepEqual(articleOf('Ή θάλασσα'), { art: 'η', word: 'θάλασσα' }); // case and a stray accent on the article
+  assert.deepEqual(articleOf('οικογένεια'), { art: '', word: 'οικογένεια' });
+  assert.deepEqual(articleOf(' καλά '), { art: '', word: 'καλά' });
 });
 
 test('grading moves along the stations, a miss goes back to the depot', () => {

@@ -5,6 +5,7 @@ import { INTERVALS, DIRS } from './srs.js';
 import { streakNow, prefs } from './store.js';
 import { cyr, ipa, elot } from './translit/greek.js';
 import { say, sayPart, formsText } from './audio.js';
+import { POS } from './api.js';
 
 export const app = $('#app');
 
@@ -102,6 +103,7 @@ export const cardHtml = (c, top = '') => `<article class="block card${top.includ
   <div class="emoji">${esc(c.emoji)}</div>
   <div class="word" lang="el">${esc(c.gr)}${SAY}</div>
   <div class="tr">${trHtml(c)}</div>
+  ${Object.hasOwn(POS, c.pos ?? '') ? `<div class="pos" title="${POS[c.pos][1]}">${POS[c.pos][0]}</div>` : ''}
   ${c.forms ? `<div class="forms"><span lang="el">${esc(c.forms)}</span>${formsText(c) ? sayBtn('sayForms', 'sm', 'Произнести формы') : ''}</div>` : ''}
   <div class="ru">${esc(c.ru)}</div>
   ${c.ex ? `<div class="ex"><div class="t" lang="el">${esc(c.ex)}<small lang="ru">${esc(c.exRu)}</small></div>${sayBtn('sayEx', 'sm', 'Произнести пример')}</div>` : ''}</article>`;

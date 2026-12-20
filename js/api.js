@@ -1,6 +1,7 @@
 // Card text comes from Gemini or OpenAI (picked on the account screen), the recordings from Google Cloud Text-to-Speech.
 import { sec, foreignIn, TEST } from './util.js';
 import { formsText } from './audio.js';
+import { ARTICLES } from './srs.js';
 
 // A translation card needs no reasoning: lite with minimal thinking is fastest. Some versions reject 'minimal' (400),
 // which just moves on to lite with defaults, then full Flash with 'low' (supported by every Gemini 3 Flash).
@@ -16,16 +17,37 @@ export const ai = () => AI[localStorage.getItem('ai')] ? localStorage.getItem('a
 // keys are set on the account screen (or come from the shared doc, store.js loadKeys); key() is the card maker's
 export const key = (n = AI[ai()][1]) => localStorage.getItem(n) || '';
 
+// Part of speech: the card's pos field (English key) → [short label on the card, full name in the edit form]; the prompt below has rules per key.
+export const POS = { noun: ['сущ.', 'существительное'], verb: ['гл.', 'глагол'], adjective: ['прил.', 'прилагательное'],
+  adverb: ['нареч.', 'наречие'], pronoun: ['мест.', 'местоимение'], numeral: ['числ.', 'числительное'], preposition: ['предл.', 'предлог'],
+  conjunction: ['союз', 'союз'], particle: ['част.', 'частица'], interjection: ['межд.', 'междометие'], phrase: ['фраза', 'фраза'] };
+
 const PROMPT = `Ты делаешь карточки для русскоговорящего, который учит новогреческий.
-На входе слово или фраза на русском, греческом, английском или другом языке. Верни JSON:
-gr — греческий вариант (существительные с артиклем ο/η/το, глаголы в 1 л. ед. ч. настоящего времени, фразы как есть);
-если вход не греческий, gr — греческий ПЕРЕВОД его смысла, а не греческое слово, похожее на него написанием или звучанием;
-ru — короткий русский перевод (1–3 варианта через запятую);
-ex — короткий простой пример на греческом с этим словом;
-exRu — перевод примера;
-forms — краткая грамматика: у существительного мн. число с артиклем («мн.: οι θάλασσες»), у глагола аорист и будущее
-(«аор.: έφαγα · буд.: θα φάω»), у прилагательного м/ж/ср («καλός, καλή, καλό»); для остального пустая строка;
-emoji — один эмодзи, лучше всего передающий смысл.
+На входе слово или фраза на русском, греческом, английском или другом языке. Если вход не греческий, переводи его смысл,
+а не подбирай греческое слово, похожее написанием или звучанием. Верни JSON.
+
+Сначала определи pos — часть речи: ${Object.keys(POS).join(', ')} (phrase — несколько слов, устойчивое выражение, приветствие).
+Потом заполни поля по правилам этой части речи. Общее для всех: articles — все артикли, с которыми слово gr употребляется
+в этой форме (ο/η/το/οι/τα), обычно один: «η θάλασσα» → ["η"], «ο/η χορτοφάγος» → ["ο", "η"]; у слов без артикля — []; ru — короткий русский перевод (1–3 варианта через запятую)
+В ТОЙ ЖЕ ФОРМЕ, что и gr (число, род, лицо, время); ex — короткий простой пример на греческом с этим словом, лучше в другой
+форме, чем gr; exRu — перевод примера; emoji — один эмодзи, лучше всего передающий смысл.
+
+noun — gr: именительный падеж с артиклем ο/η/το; род — тот, что у слова (το σπίτι остаётся средним). Число — как на входе:
+вход в единственном или в начальной форме → gr в единственном, forms: «мн.: οι θάλασσες»; вход явно во множественном
+(«родители», «οι γονείς») → gr и ru во множественном, forms: «ед.: ο γονιός». Русские слова, у которых есть только множественное
+(ножницы, очки, часы), — не явное множественное: один предмет → греческое единственное (το ψαλίδι, «ножницы»). Слова, у которых нет единственного (τα γένια), —
+во множественном, forms пустая. Если у слова есть пары по роду с другой формой (ο δάσκαλος / η δασκάλα), gr — мужской род,
+пары — в forms через « · »: «мн.: οι δάσκαλοι · ж.: η δασκάλα» (артикль пары — только в forms, не в articles). Если одна
+и та же форма бывает разных родов — все артикли через слеш: «ο/η χορτοφάγος».
+verb — gr: 1 л. ед. ч. настоящего времени (ανάβω); ru тоже в 1 л. ед. ч. настоящего: «зажигаю, включаю», не «зажигать».
+forms: «аор.: άναψα · буд.: θα ανάψω».
+adjective — gr: мужской род, единственное число, именительный падеж (καλός); ru тоже в мужском роде: «хороший».
+forms: «καλός, καλή, καλό · мн.: καλοί, καλές, καλά».
+pronoun — gr: начальная форма (именительный падеж, для родовых — мужской род); forms: формы по родам или падежам, если есть,
+иначе пустая строка.
+numeral — gr: мужской род, если число изменяется по родам; forms: «τρεις, τρία» — формы по родам, если есть, иначе пустая строка.
+adverb, preposition, conjunction, particle, interjection — gr: греческое слово, оно не изменяется; forms: пустая строка.
+phrase — gr: греческая фраза целиком, без приведения слов к начальной форме; ru — её перевод; forms: пустая строка.
 Вход: `;
 const noKey = () => Object.assign(new Error('нет ключа'), { status: 401 });
 const google = (url, body, k) => { if (!k) throw noKey(); return post(url + '?key=' + encodeURIComponent(k), body); };
@@ -38,14 +60,18 @@ async function post(url, body, headers = {}) {
   if (!r.ok) throw Object.assign(new Error(j.error?.message || r.status), { status: r.status });
   return j;
 }
-const fields = ['gr', 'ru', 'ex', 'exRu', 'forms', 'emoji'];
+// pos first: the model picks the part of speech before the fields that follow its rules. All strings but articles (array).
+const fields = ['pos', 'gr', 'articles', 'ru', 'forms', 'ex', 'exRu', 'emoji'];
+const posEnum = Object.keys(POS);
 // one model call → { txt, why }: the raw JSON text and the stop reason (shown when the text isn't JSON)
 async function gemini(model, thinkingConfig, text, k) {
   const S = { type: 'STRING' };
   const j = await google(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     contents: [{ parts: [{ text: PROMPT + text }] }],
     generationConfig: { responseMimeType: 'application/json', thinkingConfig,
-      responseSchema: { type: 'OBJECT', properties: Object.fromEntries(fields.map(f => [f, S])), required: fields } }
+      responseSchema: { type: 'OBJECT', properties: Object.fromEntries(fields.map(f => [f, f === 'pos' ? { ...S, format: 'enum', enum: posEnum }
+        : f === 'articles' ? { type: 'ARRAY', items: { ...S, format: 'enum', enum: ARTICLES } } : S])),
+        required: fields, propertyOrdering: fields } }
   }, k);
   const out = j.candidates?.[0]; // text parts only, no thoughts
   return { txt: (out?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join(''), why: out?.finishReason };
@@ -54,7 +80,8 @@ async function openai(model, opt, text, k) {
   const j = await post('https://api.openai.com/v1/chat/completions', {
     model, ...opt, messages: [{ role: 'user', content: PROMPT + text }],
     response_format: { type: 'json_schema', json_schema: { name: 'card', strict: true, schema: {
-      type: 'object', properties: Object.fromEntries(fields.map(f => [f, { type: 'string' }])), required: fields, additionalProperties: false } } }
+      type: 'object', properties: Object.fromEntries(fields.map(f => [f, f === 'pos' ? { type: 'string', enum: posEnum }
+        : f === 'articles' ? { type: 'array', items: { type: 'string', enum: ARTICLES } } : { type: 'string' }])), required: fields, additionalProperties: false } } }
   }, { Authorization: 'Bearer ' + k }).catch(async e => {
     if (e.status || e.name === 'TimeoutError') throw e;
     // OpenAI's POST errors (bad key, no money) lack CORS headers, so the browser says only «Failed to fetch»;
@@ -71,7 +98,7 @@ async function openai(model, opt, text, k) {
 // service didn't answer (timeout, or fetch failed anyway): .noAnswer says so, the word waits for a retry by hand or the next start.
 async function ask(text) {
   const p = ai(), [name] = AI[p], k = key(), call = p === 'openai' ? openai : gemini, tries = p === 'openai' ? OTRIES : TRIES;
-  if (TEST && !k) { ask.took = 'тестовый режим, без ИИ'; return { gr: text, ru: 'тест: ' + text, tr: 'ТЕСТ', ex: text + '.', exRu: 'Тестовый пример.', forms: '', emoji: '🧪' }; }
+  if (TEST && !k) { ask.took = 'тестовый режим, без ИИ'; return { pos: 'phrase', gr: text, articles: [], ru: 'тест: ' + text, ex: text + '.', exRu: 'Тестовый пример.', forms: '', emoji: '🧪' }; }
   if (!k) throw Object.assign(new Error(`нет ключа ${name} — вставь его в аккаунте`), { status: 401 });
   for (const [i, [model, opt]] of tries.entries()) {
     try {

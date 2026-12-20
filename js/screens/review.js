@@ -47,7 +47,7 @@ function back_(it, answer) {
   const c = it.c;
   let top = '', buttons = '<button class="bad" id="n">Не знал</button><button class="ok" id="y">Знал</button>';
   if (answer !== null) {
-    const r = check(answer, c.gr, prefs()), soft = { accent: 'Ударение', article: 'Артикль', both: 'Ударение и артикль' }[r];
+    const r = check(answer, c.gr, prefs(), c.articles), soft = { accent: 'Ударение', article: 'Артикль', both: 'Ударение и артикль' }[r];
     // the verdict stamps onto the card and stays, like a validated ticket; soft verdicts count as correct
     top = `<span class="stamp ${soft ? 'warn' : r}">${soft ?? (r === 'ok' ? 'Верно' : 'Ошибка')}</span>`
       + (r === 'ok' ? '' : `<div class="yours">Ты написал: «<span lang="el">${esc(answer)}</span>»</div>`);
