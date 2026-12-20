@@ -1,8 +1,8 @@
 import { $, esc, today, plural } from '../util.js';
 import { state } from '../state.js';
-import { DIRS, NEW_PER_DAY, entryDay, addedAt } from '../srs.js';
+import { DIRS, NEW_PER_DAY, entryDay, addedAt, articleOf, ARTICLES } from '../srs.js';
 import { save, remove } from '../store.js';
-import { tts } from '../api.js';
+import { tts, POS } from '../api.js';
 import { say } from '../audio.js';
 import { searchKeys, matcher } from '../search.js';
 import { app, icon, LINES, badge, wordTrack, scale, back, SAY, cardHtml, wire, level, clearable, trCyr } from '../ui.js';
@@ -92,10 +92,14 @@ export function view(c, msg = '', force) {
 }
 
 export function edit(c) {
-  const F = [['gr', 'Греческий'], ['trFix', 'Транскрипция (кириллица)'], ['forms', 'Грамматика'], ['ru', 'Перевод'], ['ex', 'Пример'],
+  // gr is stored with its article; the form edits them apart. The article field shows the card's articles (or the one in gr).
+  const { art, word } = articleOf(c.gr), arts = Array.isArray(c.articles) && c.articles.length ? c.articles.join('/') : art;
+  const F = [['art', 'Артикль (два — через /)'], ['gr', 'Греческий'], ['trFix', 'Транскрипция (кириллица)'], ['forms', 'Грамматика'], ['ru', 'Перевод'], ['ex', 'Пример'],
     ['exRu', 'Перевод примера'], ['emoji', 'Эмодзи']];
   app.innerHTML = `<div class="top">${back()}<h2>Редактирование</h2>${SAY}</div>
-    <form id="ef" class="block form">${F.map(([k, l]) => `<label>${l}<input name="${k}" value="${esc(k === 'trFix' ? trCyr(c) : c[k])}" autocomplete="off"></label>`).join('')}
+    <form id="ef" class="block form"><label>Часть речи<select name="pos"><option value="">—</option>${Object.entries(POS).map(([k, l]) =>
+        `<option value="${k}"${k === c.pos ? ' selected' : ''}>${l[1]}</option>`).join('')}</select></label>${F.map(([k, l]) =>
+        `<label>${l}<input name="${k}" value="${esc({ art: arts, gr: word, trFix: trCyr(c) }[k] ?? c[k])}" autocomplete="off"${k === 'gr' || k === 'art' ? ' lang="el"' : ''}></label>`).join('')}
       <button id="sv">Сохранить</button></form>
     <button class="bad" id="del" style="margin-top:12px">Удалить карточку</button>`;
   document.querySelectorAll('#ef input').forEach(clearable);
@@ -103,12 +107,18 @@ export function edit(c) {
   $('#say').onclick = () => say(c);
   $('#ef').onsubmit = async e => {
     e.preventDefault();
-    const d = Object.fromEntries(new FormData(e.target)), newGr = d.gr.trim() !== c.gr, newEx = d.ex !== c.ex;
+    const d = Object.fromEntries(new FormData(e.target)), articles = [...new Set(d.art.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split('/').map(a => a.trim()).filter(Boolean))];
     if (!d.gr.trim()) return alert('Греческое слово не может быть пустым');
+    if (!articles.every(a => ARTICLES.includes(a))) return alert('Артикль — ο, η, το, οι или τα; два — через /, например ο/η');
+    // article field untouched → gr keeps its article as written (it may show fewer than the card's list); an article typed
+    // into the word field too is dropped
+    const w = articleOf(d.gr).word, g = c.gr.normalize('NFC').trim();
+    d.gr = d.art === arts ? g.slice(0, g.length - word.length) + w : (articles.length ? articles.join('/') + ' ' : '') + w; delete d.art;
+    const newGr = d.gr !== c.gr, newEx = d.ex !== c.ex;
     if (d.forms !== c.forms) delete c.formsAudio; // re-recorded on next play
     d.trFix = d.trFix.trim();
     const auto = d.trFix === trCyr(c) && (!c.trFix || newGr); // the field left as it was: computed, or an old fix for a word now changed
-    Object.assign(c, d, { gr: d.gr.trim() });
+    Object.assign(c, d, { articles });
     // keep a hand fix only when it differs from what the code computes; delete the old AI-written tr
     if (auto || !c.trFix || c.trFix === cyr(c.gr)) delete c.trFix;
     delete c.tr;

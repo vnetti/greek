@@ -24,13 +24,23 @@ const split = s => { // normalized { art, word }: the leading article is split o
   return { art, word: m ? t.slice(m[0].length) : t };
 };
 const loose = s => s.normalize('NFD').replace(/\p{M}/gu, '');
+export const ARTICLES = ['ο', 'η', 'το', 'οι', 'τα'];
+// The leading article of gr as written, for the edit form: «ο/η χορτοφάγος» → { art: 'ο/η', word: 'χορτοφάγος' }.
+// A stray accent («ή») still counts; the word keeps its own spelling.
+export function articleOf(gr) {
+  const s = String(gr ?? '').normalize('NFC').trim(), m = loose(s.toLowerCase()).match(/^([οη] ?\/ ?[οη]|ο|η|το|οι|τα)\s+/);
+  return m ? { art: loose(s.slice(0, m[1].length).toLowerCase()).replace(/ /g, ''), word: s.slice(m[0].length) } : { art: '', word: s };
+}
 // 'ok' | 'bad' | soft verdicts that count as correct: 'accent' | 'article' | 'both'. A strict issue anywhere → 'bad'.
-export function check(answer, gr, p = CHECK) {
+// arts: the card's articles field (['ο', 'η']), added to the article written in gr — so what the card shows is always right,
+// even if the AI's list disagrees with it. Missing (cards made before it) or not a list → just the article in gr.
+export function check(answer, gr, p = CHECK, arts) {
   const a = split(answer), g = split(gr);
+  const ok = [...(Array.isArray(arts) ? arts : []), ...g.art.split('/')].map(x => loose(String(x).toLowerCase())).filter(Boolean);
   if (loose(a.word) !== loose(g.word)) return 'bad';
   const acc = a.word === g.word ? 'ignore' : p.accent;
-  // only the card's article is checked; «ο/η» accepts either one alone
-  const art = !g.art || (a.art ? [g.art, ...g.art.split('/')].includes(a.art) : p.omit) ? 'ignore' : p.article;
+  // only the card's articles are checked; with two («ο/η») either one alone or both are right
+  const art = !ok.length || (a.art ? a.art.split('/').every(x => ok.includes(x)) : p.omit) ? 'ignore' : p.article;
   if (acc === 'strict' || art === 'strict') return 'bad';
   return acc === 'warn' ? art === 'warn' ? 'both' : 'accent' : art === 'warn' ? 'article' : 'ok';
 }
